@@ -2,6 +2,12 @@
 
 ホスト名を入力して、HTTPS 443番でサーバーが提示する証明書チェーンに ECDSA P-256 の CA 公開鍵が含まれているか確認する Cloudflare Workers サイトです。Hono を Worker/API に、Vite+ を開発・テスト・ビルドのツールチェーンに使用します。
 
+## 着想元
+
+このチェッカーは、以下の Qiita 記事に着想を得ています。
+
+- [2027年3月に主要ブラウザで警告になる前に証明書チェーンのP-256 CAを確認する - Qiita](https://qiita.com/belgianbeer/items/ba670ef591090475b33b)（belgianbeer）
+
 ## 検査方法
 
 Cloudflare Worker の標準 `fetch()` では接続先のTLS証明書チェーンを読めないため、`cloudflare:sockets` でTCPソケットを開き、最小限のTLSクライアントで Certificate メッセージを取得します。TLS 1.2 は平文の Certificate メッセージを解析し、TLS 1.3 は一時P-256 ECDH key_shareからハンドシェイク鍵を導出して、暗号化された Certificate メッセージを復号します。フレーミングとTLS処理の参考: [chek-certificate-secom-revoke](https://github.com/yuuturn/chek-certificate-secom-revoke)。
@@ -56,4 +62,4 @@ TLS統合テストの証明書と秘密鍵はテスト専用のローカル生�
 
 ## Git運用
 
-変更は `feat/p256-ca-checker` ブランチで行います。`main` には初期化コミット `chore: initialize p256 ca checker` のみがあり、リモート `main` へはpushしません。作業ブランチから `main` への取り込みは Pull Request 経由にしてください。
+変更は `main` から作業ブランチを切って行い、Conventional Commits でコミットします。`main` へ直接 push せず、作業ブランチから Pull Request 経由で取り込みます。

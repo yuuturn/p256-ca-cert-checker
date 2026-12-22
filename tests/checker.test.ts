@@ -212,7 +212,10 @@ describe("Hono API", () => {
     const health = await app.request("/api/health");
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toContain("script-src 'self'");
-    expect(await page.text()).toContain("www.example.com");
+    const pageText = await page.text();
+    expect(pageText).toContain("www.example.com");
+    expect(pageText).toContain("https://github.com/yuuturn/p256-ca-cert-checker");
+    expect(pageText).toContain("https://qiita.com/belgianbeer/items/ba670ef591090475b33b");
     const healthPayload = (await health.json()) as { ok: boolean };
     expect(healthPayload.ok).toBe(true);
   });
