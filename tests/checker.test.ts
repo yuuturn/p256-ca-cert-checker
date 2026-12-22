@@ -3,7 +3,8 @@ import { createServer, type Server } from "node:tls";
 import { connect, type AddressInfo } from "node:net";
 import { X509Certificate } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { matchKnownPublicP256Root } from "../src/shared/known-p256-roots";
+import { findRootCaCandidates } from "../src/shared/root-ca-lookup";
+import { normalizeDistinguishedName } from "../src/shared/dn";
 import { normalizeHostname } from "../src/shared/hostname";
 import { analyzeCertificateChain } from "../src/worker/certificate-analysis";
 import { createApp } from "../src/worker/app";
@@ -21,11 +22,21 @@ const p256CaPem = fixture("ca-p256.pem").toString("utf8");
 const p384CaPem = fixture("ca-p384.pem").toString("utf8");
 const p256LeafPem = fixture("leaf-p256.pem").toString("utf8");
 const p384CaLeafPem = fixture("leaf-p384-ca.pem").toString("utf8");
+const unknownIntermediatePem = fixture("unknown-intermediate-p384.pem").toString("utf8");
+const mismatchedRootPem = fixture("mismatched-root-p384.pem").toString("utf8");
+const crossSignedP384Pem = fixture("cross-signed-p384.pem").toString("utf8");
+const crossSignedRootP384Pem = fixture("cross-signed-root-p384.pem").toString("utf8");
 const p256LeafKey = fixture("leaf-p256.key");
 const p256CaDer = new X509Certificate(p256CaPem).raw;
 const p384CaDer = new X509Certificate(p384CaPem).raw;
 const p256LeafDer = new X509Certificate(p256LeafPem).raw;
 const p384CaLeafDer = new X509Certificate(p384CaLeafPem).raw;
+const unknownIntermediateDer = new X509Certificate(unknownIntermediatePem).raw;
+const crossSignedP384Der = new X509Certificate(crossSignedP384Pem).raw;
+
+function rootEntry(pem: string): { subject: string; pem: string } {
+  return { subject: new X509Certificate(pem).subject, pem };
+}
 
 function connectNodeSocket(port: number): SocketLike {
   const socket = connect({ host: "127.0.0.1", port });
@@ -143,7 +154,7 @@ describe("CA public-key analysis", () => {
       "www.example.com",
       443,
       { chain: [p256LeafDer, p256CaDer], protocol: "TLS 1.3", cipherSuite: 0x1301 },
-      new Date("2026-12-23T00:00:00Z"),
+      { now: new Date("2026-12-23T00:00:00Z") },
     );
     expect(result.verdict).toBe("p256-ca-detected");
     expect(result.affectedCas[0]?.keyLabel).toBe("ECDSA P-256 (secp256r1)");
@@ -164,9 +175,95 @@ describe("CA public-key analysis", () => {
     expect(result.chain[1]?.publicKey.curve).toBe("secp384r1");
   });
 
-  it("recognizes a known P-256 root by the top certificate issuer name only", () => {
-    const root = matchKnownPublicP256Root("CN=Amazon Root CA 3\nO=Amazon\nC=US");
-    expect(root?.name).toBe("Amazon Root CA 3");
+  it("finds P-256 and P-384 roots by their full issuer DN in the embedded root store", () => {
+    const amazon = findRootCaCandidates("C=US\nO=Amazon\nCN=Amazon Root CA 3");
+    expect(amazon).toHaveLength(1);
+    expect(new X509Certificate(amazon[0]!.pem).publicKey.asymmetricKeyDetails?.namedCurve).toBe(
+      "prime256v1",
+    );
+
+    const isrg = findRootCaCandidates("C=US\nO=Internet Security Research Group\nCN=ISRG Root X2");
+    expect(isrg).toHaveLength(1);
+    expect(new X509Certificate(isrg[0]!.pem).publicKey.asymmetricKeyDetails?.namedCurve).toBe(
+      "secp384r1",
+    );
+  });
+
+  it("treats DN attribute OIDs and their names as equivalent", () => {
+    expect(
+      normalizeDistinguishedName(
+        "C=HU\nL=Budapest\nO=Microsec Ltd.\n2.5.4.97=VATHU-23584497\nCN=e-Szigno TLS Root CA 2023",
+      ),
+    ).toBe(
+      normalizeDistinguishedName(
+        "C=HU\nL=Budapest\nO=Microsec Ltd.\norganizationIdentifier=VATHU-23584497\nCN=e-Szigno TLS Root CA 2023",
+      ),
+    );
+  });
+
+  it("confirms an omitted P-256 root by issuer DN and signature", () => {
+    const result = analyzeCertificateChain(
+      "www.example.com",
+      443,
+      { chain: [p256LeafDer], protocol: "TLS 1.3", cipherSuite: 0x1301 },
+      { rootStore: [rootEntry(p256CaPem)] },
+    );
+    expect(result.verdict).toBe("p256-root-detected");
+    expect(result.verdictLabel).toBe("P-256ルートCAを検出");
+    expect(result.rootIncluded).toBe(false);
+    expect(result.inferredP256Root?.name).toBe("Test P-256 Root CA");
+    expect(result.affectedCas[0]).toMatchObject({
+      name: "Test P-256 Root CA",
+      source: "inferred-public-root",
+    });
+  });
+
+  it("confirms an omitted P-384 root without flagging the P-256 leaf", () => {
+    const result = analyzeCertificateChain(
+      "www.example.com",
+      443,
+      { chain: [p384CaLeafDer], protocol: "TLS 1.3", cipherSuite: 0x1301 },
+      { rootStore: [rootEntry(p384CaPem)] },
+    );
+    expect(result.verdict).toBe("no-p256-ca-detected");
+    expect(result.leafUsesP256).toBe(true);
+    expect(result.affectedCas).toHaveLength(0);
+    expect(result.notes.join("\n")).toContain("署名を確認しました");
+  });
+
+  it("confirms a cross-signed root by matching its subject and public key", () => {
+    const result = analyzeCertificateChain(
+      "www.example.com",
+      443,
+      { chain: [crossSignedP384Der], protocol: "TLS 1.3", cipherSuite: 0x1301 },
+      { rootStore: [rootEntry(crossSignedRootP384Pem)] },
+    );
+    expect(result.verdict).toBe("no-p256-ca-detected");
+    expect(result.affectedCas).toHaveLength(0);
+    expect(result.notes.join("\n")).toContain("クロス署名版");
+  });
+
+  it("asks for confirmation when the omitted root is not in the store", () => {
+    const result = analyzeCertificateChain(
+      "www.example.com",
+      443,
+      { chain: [unknownIntermediateDer], protocol: "TLS 1.3", cipherSuite: 0x1301 },
+      { rootStore: [] },
+    );
+    expect(result.verdict).toBe("root-check-needed");
+    expect(result.verdictLabel).toBe("ルートCAを確認できません");
+    expect(result.notes.join("\n")).toContain("同梱の公開ルートCAストアに含まれていません");
+  });
+
+  it("asks for confirmation when a matching root name has an unrelated key", () => {
+    const result = analyzeCertificateChain(
+      "www.example.com",
+      443,
+      { chain: [unknownIntermediateDer], protocol: "TLS 1.3", cipherSuite: 0x1301 },
+      { rootStore: [rootEntry(mismatchedRootPem)] },
+    );
+    expect(result.verdict).toBe("root-check-needed");
+    expect(result.notes.join("\n")).toContain("署名を検証できませんでした");
   });
 
   it("treats a CA:TRUE certificate at the first position as a CA certificate", () => {
@@ -216,6 +313,7 @@ describe("Hono API", () => {
     expect(pageText).toContain("www.example.com");
     expect(pageText).toContain("https://github.com/yuuturn/p256-ca-cert-checker");
     expect(pageText).toContain("https://qiita.com/belgianbeer/items/ba670ef591090475b33b");
+    expect(pageText).toContain("https://github.com/belgianbeer/check-p256-ca");
     const healthPayload = (await health.json()) as { ok: boolean };
     expect(healthPayload.ok).toBe(true);
   });
