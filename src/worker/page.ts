@@ -5,6 +5,7 @@ export const HOME_PAGE = [
   '  <meta charset="utf-8">',
   '  <meta name="viewport" content="width=device-width, initial-scale=1">',
   '  <meta name="theme-color" content="#10243a">',
+  '  <link rel="icon" type="image/svg+xml" href="/favicon.svg">',
   '  <meta name="description" content="TLS証明書チェーンのCA公開鍵がECDSA P-256かどうかを確認します。">',
   "  <title>P-256 CA 証明書チェッカー</title>",
   "  <style>",
