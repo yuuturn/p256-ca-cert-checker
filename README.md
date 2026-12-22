@@ -21,13 +21,6 @@ Cloudflare Worker の標準 `fetch()` では接続先のTLS証明書チェーン
 
 サーバーがルートCAを提示しない場合やクロス署名版を提示する場合の照合に使うため、[curl.se が配布する Mozilla CA bundle](https://curl.se/docs/caextract.html)（2026-12-03時点の113ルート）から生成したスナップショットを `src/shared/root-ca-store.json` に同梱しています。各ルートのsubjectとPEMを保持し、最上位CA証明書の発行者DN・subjectの照合と署名・公開鍵の検証に使います。
 
-ルートCAストアは `scripts/generate-root-ca-store.mjs` で更新できます。手元のCAバンドルを使う場合は、パスを引数に渡します。
-
-```sh
-node scripts/generate-root-ca-store.mjs
-node scripts/generate-root-ca-store.mjs /path/to/cacert.pem
-```
-
 ## 結果の読み方と制約
 
 - **ECDSA P-256 のCA鍵を検出** — サーバーが提示したCA:TRUEの証明書の公開鍵がP-256です。提示された証明書をCA:TRUEかどうかで分類しており、実際の信頼経路に含まれることは検証していません。
@@ -44,27 +37,6 @@ TLS 1.2 / TLS 1.3 に対応しますが、鍵交換グループは P-256 (secp25
 - CDNやリバースプロキシがTLSを終端する場合、その公開エンドポイントの証明書を調べます。オリジン証明書とは限りません。Cloudflareでプロキシされたホストは、Workerのoutbound TCP制限で検査できない場合があります。
 - 入力したホスト名を第三者の検査APIへ送信しません。ブラウザから同一オリジンのWorkerへ送り、Workerが接続します。
 - このアプリ自体はレート制限を持ちません。公開前に、Cloudflareの [Rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/) や [Workers Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) などで `/api/check` のレート制限を設定してください。独自ドメインでWAFを使う場合も、`workers.dev` やプレビュー経路が未保護にならないようにしてください。WAFやbindingは厳密な全体上限を保証しないため、必要に応じて認証や追加の制限を検討してください。
-- ローカル開発サーバー（Miniflare/workerd）は本番環境と同じ宛先制限を保証しません。外部に公開しないでください。
-
-## ローカル開発
-
-必要なツールは Node.js 26.15.1、pnpm 12.15.0、Vite+ 1.11.1、Cloudflare CLI (`cf`) 1.3.0 です。Nodeのバージョンは `.node-version` に固定しています。
-
-```sh
-pnpm install
-pnpm dev
-```
-
-```sh
-pnpm test
-pnpm typecheck
-pnpm build
-pnpm deploy:dry-run
-```
-
-`pnpm dev` は Vite+ と Cloudflare Vite plugin で Workers ランタイム上の開発サーバーを起動します。`pnpm deploy` は Cloudflareへデプロイします。デプロイする場合はCloudflareのアカウント・認証情報が必要です。公開前に上記のレート制限設定も行ってください。
-
-TLS統合テストの証明書と秘密鍵はテスト専用のローカル生成fixtureです。実在するCAや公開証明書とは無関係で、`leaf-p256.key` はテスト以外に再利用しないでください。
 
 ## ブラウザ各社の案内
 
@@ -75,6 +47,6 @@ TLS統合テストの証明書と秘密鍵はテスト専用のローカル生�
 
 適用範囲や実際の信頼判断はブラウザおよびルートプログラムにより異なります。最新の公式案内を確認してください。
 
-## Git運用
+## 開発者向け情報
 
-変更は `main` から作業ブランチを切って行い、Conventional Commits でコミットします。`main` へ直接 push せず、作業ブランチから Pull Request 経由で取り込みます。
+開発・テスト・デプロイ・Git運用の手順は [AGENTS.md](AGENTS.md) を参照してください。
