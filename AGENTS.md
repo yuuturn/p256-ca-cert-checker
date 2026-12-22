@@ -38,7 +38,7 @@ pnpm run deploy:dry-run
 ## アーキテクチャ
 
 - `src/worker/index.ts`: Workerのエントリーポイント。`connectCloudflareSocket` を `createApp` に注入する。
-- `src/worker/app.ts`: Honoアプリ。`/`、`/app.js`、`/api/health`、`/api/check` と入力検証・本文サイズ制限・セキュリティヘッダー（CSPを含む）を提供する。
+- `src/worker/app.ts`: Honoアプリ。`/`、`/favicon.svg`、`/app.js`、`/api/health`、`/api/check` と入力検証・本文サイズ制限・セキュリティヘッダー（CSPを含む）を提供する。
 - `src/worker/check-core.ts`: ホスト名検証、TLSプローブ、エラー応答への変換。
 - `src/worker/tls/client.ts`: `cloudflare:sockets` 上で最小限のTLS 1.2/1.3クライアントを実装し、Certificateメッセージを取得する。
 - `src/worker/certificate-analysis.ts`: `node:crypto` の `X509Certificate` で証明書を解析し、CA証明書のP-256鍵、ルートCA照合、署名検証、判定と注記を組み立てる。
@@ -47,6 +47,7 @@ pnpm run deploy:dry-run
 - `src/shared/dn.ts`: Distinguished Nameの解析・正規化。OIDと属性名の表記差を吸収する。
 - `src/shared/types.ts`: APIの入出力型、判定（verdict）と理由（reason）。
 - `src/worker/page.ts`: ページHTMLとスタイル。
+- `src/worker/favicon.ts`: チェックボックス型のSVG favicon。
 - `src/worker/client.ts`: ブラウザ側スクリプト。結果は `textContent` で描画する。
 - `tests/checker.test.ts` / `tests/fixtures/`: ローカルTLSサーバーを使う結合テストとテスト専用fixture。
 

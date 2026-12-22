@@ -301,7 +301,7 @@ describe.each(["TLSv1.2", "TLSv1.3"] as const)("certificate probe (%s)", (versio
 });
 
 describe("Hono API", () => {
-  it("returns the page and health response", async () => {
+  it("returns the page, favicon, and health response", async () => {
     const app = createApp(() => {
       throw new Error("connector must not be used");
     });
@@ -313,12 +313,21 @@ describe("Hono API", () => {
     expect(pageText).toContain('placeholder="github.com"');
     expect(pageText).toContain('id="example-button">github.com</button>');
     expect(pageText).not.toContain("www.example.com");
+    expect(pageText).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg">');
     expect(pageText).toContain("https://github.com/yuuturn/p256-ca-cert-checker");
     expect(pageText).toContain("https://qiita.com/belgianbeer/items/ba670ef591090475b33b");
     expect(pageText).toContain("https://github.com/belgianbeer/check-p256-ca");
     const appJs = await app.request("/app.js");
     expect(appJs.status).toBe(200);
     expect(await appJs.text()).toContain('input.value = "github.com"');
+    const favicon = await app.request("/favicon.svg");
+    expect(favicon.status).toBe(200);
+    expect(favicon.headers.get("content-type")).toContain("image/svg+xml");
+    expect(favicon.headers.get("cache-control")).toContain("max-age=86400");
+    const faviconText = await favicon.text();
+    expect(faviconText).toContain("<svg");
+    expect(faviconText).toContain('viewBox="0 0 64 64"');
+    expect(faviconText).toContain("#1769aa");
     const healthPayload = (await health.json()) as { ok: boolean };
     expect(healthPayload.ok).toBe(true);
   });
