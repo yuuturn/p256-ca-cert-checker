@@ -120,7 +120,7 @@ export const CLIENT_JS = [
   "});",
   "",
   'exampleButton.addEventListener("click", () => {',
-  '  input.value = "www.example.com";',
+  '  input.value = "github.com";',
   "  input.focus();",
   "});",
 ].join("\n");
