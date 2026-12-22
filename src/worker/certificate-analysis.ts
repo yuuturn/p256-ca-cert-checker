@@ -5,7 +5,12 @@ import {
   getOrganizationalUnit,
   normalizeDistinguishedName,
 } from "../shared/dn";
-import { matchKnownPublicP256Root } from "../shared/known-p256-roots";
+import {
+  findRootCaCandidates,
+  ROOT_CA_STORE,
+  ROOT_CA_STORE_SNAPSHOT,
+  type RootCaStoreEntry,
+} from "../shared/root-ca-lookup";
 import type {
   AffectedCaSummary,
   CertificateInfo,
@@ -104,7 +109,12 @@ function isSelfSigned(certificate: X509Certificate): boolean {
   }
 }
 
-function parseCertificate(der: Uint8Array, index: number, now: Date): CertificateInfo {
+interface ParsedCertificate {
+  info: CertificateInfo;
+  certificate: X509Certificate;
+}
+
+function parseCertificate(der: Uint8Array, index: number, now: Date): ParsedCertificate {
   let certificate: X509Certificate;
   try {
     certificate = new X509Certificate(der);
@@ -130,7 +140,7 @@ function parseCertificate(der: Uint8Array, index: number, now: Date): Certificat
       ? "leaf"
       : "extra";
 
-  return {
+  const info: CertificateInfo = {
     index,
     role,
     subject: certificate.subject,
@@ -149,27 +159,123 @@ function parseCertificate(der: Uint8Array, index: number, now: Date): Certificat
     isSelfSigned: selfSigned,
     publicKey: publicKeyInfo(certificate.publicKey),
   };
+
+  return { info, certificate };
 }
 
-function rootIssuerCandidate(chain: CertificateInfo[]): InferredRootCa | null {
-  const highestPresentedCa = [...chain].reverse().find((certificate) => certificate.isCa);
-  const lastPresented = highestPresentedCa ?? chain[chain.length - 1];
-  if (!lastPresented || lastPresented.isSelfSigned) {
-    return null;
+type RootCheckStatus = "included" | "verified" | "not-found" | "signature-mismatch";
+type RootResolutionMethod = "issuer-signature" | "cross-signed-root";
+
+interface RootCheckResult {
+  status: RootCheckStatus;
+  isP256: boolean;
+  root: InferredRootCa | null;
+  method: RootResolutionMethod | null;
+}
+
+function topPresentedCertificate(parsed: readonly ParsedCertificate[]): ParsedCertificate {
+  const highestPresentedCa = [...parsed].reverse().find((item) => item.info.isCa);
+  return highestPresentedCa ?? parsed[parsed.length - 1]!;
+}
+
+function resolveRootCa(
+  top: ParsedCertificate,
+  rootStore: readonly RootCaStoreEntry[],
+): RootCheckResult {
+  const candidates = findRootCaCandidates(top.info.issuer, rootStore);
+  for (const candidate of candidates) {
+    let rootCertificate: X509Certificate;
+    try {
+      rootCertificate = new X509Certificate(candidate.pem);
+    } catch {
+      continue;
+    }
+
+    let verified = false;
+    try {
+      verified = top.certificate.verify(rootCertificate.publicKey);
+    } catch {
+      verified = false;
+    }
+    if (!verified) {
+      continue;
+    }
+
+    return verifiedRoot(rootCertificate, "issuer-signature");
   }
-  return matchKnownPublicP256Root(lastPresented.issuer);
+
+  if (top.info.isCa) {
+    const subjectCandidates = findRootCaCandidates(top.info.subject, rootStore);
+    for (const candidate of subjectCandidates) {
+      let rootCertificate: X509Certificate;
+      try {
+        rootCertificate = new X509Certificate(candidate.pem);
+      } catch {
+        continue;
+      }
+
+      let sameKey = false;
+      try {
+        sameKey = top.certificate.publicKey.equals(rootCertificate.publicKey);
+      } catch {
+        sameKey = false;
+      }
+      if (sameKey) {
+        return verifiedRoot(rootCertificate, "cross-signed-root");
+      }
+    }
+  }
+
+  return {
+    status: candidates.length > 0 ? "signature-mismatch" : "not-found",
+    isP256: false,
+    root: null,
+    method: null,
+  };
 }
 
-function resultFor(hostname: string, port: number, probe: TlsProbeResult, now: Date): CheckSuccess {
+function verifiedRoot(
+  rootCertificate: X509Certificate,
+  method: RootResolutionMethod,
+): RootCheckResult {
+  const rootKey = publicKeyInfo(rootCertificate.publicKey);
+  const subject = rootCertificate.subject;
+  return {
+    status: "verified",
+    isP256: rootKey.isEcdsaP256,
+    root: {
+      name: getCommonName(subject) ?? subject,
+      organization: getOrganization(subject) ?? "",
+      fingerprintSha256: rootCertificate.fingerprint256,
+      publicKeyLabel: rootKey.label,
+    },
+    method,
+  };
+}
+
+function resultFor(
+  hostname: string,
+  port: number,
+  probe: TlsProbeResult,
+  now: Date,
+  rootStore: readonly RootCaStoreEntry[],
+): CheckSuccess {
   if (probe.chain.length === 0) {
     throw new CertificateParseError("サーバーから証明書が返されませんでした。");
   }
 
-  const chain = probe.chain.map((der, index) => parseCertificate(der, index, now));
+  const parsed = probe.chain.map((der, index) => parseCertificate(der, index, now));
+  const chain = parsed.map((item) => item.info);
   const caCertificates = chain.filter((certificate) => certificate.isCa);
   const p256Cas = caCertificates.filter((certificate) => certificate.publicKey.isEcdsaP256);
+  const top = topPresentedCertificate(parsed);
   const rootIncluded = chain.some((certificate) => certificate.isCa && certificate.isSelfSigned);
-  const inferredP256Root = rootIncluded ? null : rootIssuerCandidate(chain);
+  const rootCheck: RootCheckResult = rootIncluded
+    ? { status: "included", isP256: false, root: null, method: null }
+    : resolveRootCa(top, rootStore);
+  const inferredP256Root =
+    rootCheck.status === "verified" && rootCheck.isP256 ? rootCheck.root : null;
+  const rootUnconfirmed = !rootIncluded && rootCheck.status !== "verified";
   const leafUsesP256 = chain[0]?.publicKey.isEcdsaP256 ?? false;
 
   let verdict: CheckVerdict;
@@ -194,10 +300,13 @@ function resultFor(hostname: string, port: number, probe: TlsProbeResult, now: D
     verdictLabel = "ECDSA P-256 のCA鍵を検出";
     summary = "サーバーが提示したCA証明書にECDSA P-256公開鍵が含まれています。";
   } else if (inferredP256Root) {
-    verdict = "possible-p256-root";
+    verdict = "p256-root-detected";
     reason = "inferred-root-p256";
-    verdictLabel = "P-256ルートCAの可能性";
-    summary = "提示された最上位CA証明書の発行者名が、既知のP-256ルートCAと一致しました。";
+    verdictLabel = "P-256ルートCAを検出";
+    summary =
+      rootCheck.method === "cross-signed-root"
+        ? "提示された最上位CA証明書は、同梱の公開ルートCAストアにあるECDSA P-256ルートCAとsubject・公開鍵が一致するクロス署名版です。"
+        : "サーバーはルートCAを提示していませんが、最上位CA証明書の発行者と署名から、ECDSA P-256公開鍵を持つルートCAを確認しました。";
     affectedCas.push({
       name: inferredP256Root.name,
       role: "inferred-root",
@@ -205,22 +314,37 @@ function resultFor(hostname: string, port: number, probe: TlsProbeResult, now: D
       source: "inferred-public-root",
     });
   } else if (caCertificates.length === 0) {
-    verdict = "incomplete-chain";
-    reason = "intermediate-missing";
-    verdictLabel = "CA証明書を確認できません";
-    summary = "サーバー提示チェーンに解析可能なCA証明書がなく、判定できませんでした。";
+    if (rootCheck.status === "verified") {
+      verdict = "no-p256-ca-detected";
+      reason = "no-p256-ca-found";
+      verdictLabel = "P-256 CA鍵は未検出";
+      summary =
+        "サーバーはCA:TRUEの証明書を提示していませんが、確認できたルートCAはECDSA P-256ではありませんでした。";
+    } else {
+      verdict = "incomplete-chain";
+      reason = "intermediate-missing";
+      verdictLabel = "CA証明書を確認できません";
+      summary = "サーバー提示チェーンに解析可能なCA証明書がなく、ルートCAも確認できませんでした。";
+    }
+  } else if (rootUnconfirmed) {
+    verdict = "root-check-needed";
+    reason = "root-unconfirmed";
+    verdictLabel = "ルートCAを確認できません";
+    summary =
+      rootCheck.status === "signature-mismatch"
+        ? "最上位CA証明書の発行者名は公開ルートCAストアと一致しましたが、署名を検証できませんでした。P-256ルートCAかどうか判定できません。"
+        : "最上位CA証明書の発行者に対応するルートCAを、同梱の公開ルートCAストアで確認できませんでした。P-256ルートCAかどうか判定できません。";
   } else {
     verdict = "no-p256-ca-detected";
     reason = "no-p256-ca-found";
-    verdictLabel = "提示されたCA証明書では未検出";
-    summary = "提示されたCA証明書ではECDSA P-256公開鍵を検出しませんでした。";
+    verdictLabel = "P-256 CA鍵は未検出";
+    summary = "提示されたCA証明書と確認できたルートCAに、ECDSA P-256公開鍵は見つかりませんでした。";
   }
 
-  const lastCertificate = chain[chain.length - 1]!;
   const notes = [
     "通常のサーバー証明書（leaf、CA:FALSE）自身のP-256鍵は、このCA判定に含めません。CA:TRUEの証明書はチェーン中の位置に関わらずCA鍵として扱います。",
     "TLS 1.3の接続に使う一時ECDH P-256 key_shareはCA公開鍵ではなく、判定対象に含めていません。",
-    "この検査はTLS署名検証、証明書の信頼経路構築、ブラウザ別ルートストア照合を行いません。提示された全証明書をCA:TRUEかどうかで分類しており、実際にサーバーへ連鎖するパスに含まれることは確認していません。",
+    "提示チェーン全体の署名検証や完全な信頼パス構築は行いません。ルートCAが省略されている場合は同梱の公開ルートCAストアとの発行者名照合と最上位CA証明書の署名検証で、クロス署名されている場合はsubjectと公開鍵の一致で、それぞれルートCAを確認します。",
     "CDNやリバースプロキシがTLSを終端する場合、オリジンではなく、その公開エンドポイントが提示する証明書を検査します。",
   ];
   if (chain[0]?.isCa) {
@@ -228,25 +352,55 @@ function resultFor(hostname: string, port: number, probe: TlsProbeResult, now: D
       "サーバーが先頭に提示した証明書はCA:TRUEです。サーバー証明書の位置にあってもCA証明書として判定しています。",
     );
   }
-  if (!rootIncluded) {
+  if (rootIncluded) {
     notes.push(
-      "サーバーは通常ルート証明書を送信しません。ルートの候補照合は発行者名のみで、信頼経路や署名を検証していません。",
+      "サーバーがルートCAを提示しています。提示されたルートCAの公開鍵を直接確認しました。",
+    );
+  } else if (rootCheck.status === "verified") {
+    if (rootCheck.method === "cross-signed-root") {
+      notes.push(
+        "提示された最上位CA証明書は、同梱の公開ルートCAストア（Mozilla CA bundle、" +
+          ROOT_CA_STORE_SNAPSHOT.slice(0, 10) +
+          "時点）にあるルートCAとsubject・公開鍵が一致するクロス署名版です。",
+      );
+    } else {
+      notes.push(
+        "ルートCAはサーバーから提示されていません。同梱の公開ルートCAストア（Mozilla CA bundle、" +
+          ROOT_CA_STORE_SNAPSHOT.slice(0, 10) +
+          "時点）と発行者名を照合し、最上位CA証明書の署名を確認しました。",
+      );
+    }
+  } else if (rootCheck.status === "not-found") {
+    notes.push(
+      "最上位CA証明書の発行者は、同梱の公開ルートCAストアに含まれていません。ルートCAを確認できませんでした。",
+    );
+  } else if (rootCheck.status === "signature-mismatch") {
+    notes.push(
+      "発行者名が一致するルートCAはありましたが、最上位CA証明書の署名を検証できませんでした。",
     );
   }
   if (inferredP256Root) {
     notes.push(
-      "候補ルートCA: " +
+      "確認したルートCA: " +
         inferredP256Root.name +
-        "（発行者名の一致のみ。実際のパスやブラウザの信頼状態を保証しません。）",
+        (rootCheck.method === "cross-signed-root"
+          ? "（提示されたクロス署名版のsubject・公開鍵がストアのルートCAと一致。完全なパス検証やブラウザでの信頼を保証しません。）"
+          : "（発行者名と最上位CA証明書の署名を確認。完全なパス検証やブラウザでの信頼を保証しません。）"),
     );
+  }
+  if (verdict === "root-check-needed") {
+    notes.push("P-256ルートCAの可能性を完全には排除できません。");
+  }
+  if (verdict === "incomplete-chain") {
+    notes.push("CA:TRUEの証明書が提示されず、ルートCAも確認できませんでした。");
   }
   if (verdict === "no-p256-ca-detected") {
     notes.push(
-      "未検出は「安全」や「全ブラウザで信頼される」ことを保証しません。ルートCAが提示されず、判定対象外の場合があります。",
+      "未検出は「安全」や「全ブラウザで信頼される」ことを保証しません。確認できなかったCA鍵や信頼パスが残る可能性があります。",
     );
   }
 
-  const topIssuer = lastCertificate.isSelfSigned ? lastCertificate.subject : lastCertificate.issuer;
+  const topIssuer = top.info.isSelfSigned ? top.info.subject : top.info.issuer;
   return {
     ok: true,
     hostname,
@@ -267,14 +421,20 @@ function resultFor(hostname: string, port: number, probe: TlsProbeResult, now: D
   };
 }
 
+export interface AnalyzeCertificateChainOptions {
+  now?: Date;
+  rootStore?: readonly RootCaStoreEntry[];
+}
+
 export function analyzeCertificateChain(
   hostname: string,
   port: number,
   probe: TlsProbeResult,
-  now = new Date(),
+  options: AnalyzeCertificateChainOptions = {},
 ): CheckSuccess {
+  const now = options.now ?? new Date();
   try {
-    return resultFor(hostname, port, probe, now);
+    return resultFor(hostname, port, probe, now, options.rootStore ?? ROOT_CA_STORE);
   } catch (error) {
     if (error instanceof CertificateParseError) {
       throw error;

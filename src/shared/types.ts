@@ -47,13 +47,15 @@ export interface AffectedCaSummary {
 
 export type CheckVerdict =
   | "p256-ca-detected"
-  | "possible-p256-root"
+  | "p256-root-detected"
+  | "root-check-needed"
   | "no-p256-ca-detected"
   | "incomplete-chain";
 
 export type CheckReason =
   | "presented-ca-p256"
   | "inferred-root-p256"
+  | "root-unconfirmed"
   | "no-p256-ca-found"
   | "intermediate-missing";
 

@@ -55,7 +55,7 @@ export async function checkHostnameWithConnector(
       timeoutMs: options.timeoutMs ?? 8000,
       port: normalized.port,
     });
-    return analyzeCertificateChain(normalized.hostname, normalized.port, probe, now);
+    return analyzeCertificateChain(normalized.hostname, normalized.port, probe, { now });
   } catch (error) {
     if (error instanceof TlsProbeError) {
       return mapTlsFailure(error);
