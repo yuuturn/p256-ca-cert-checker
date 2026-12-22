@@ -22,15 +22,17 @@
 pnpm install
 pnpm dev
 pnpm test
+pnpm typecheck
 pnpm run check
 pnpm build
 pnpm run deploy:dry-run
 ```
 
 - `pnpm run check` は `cf workers types && vp check && tsc --noEmit` を実行する。
+- `pnpm dev` は Vite+ と Cloudflare Vite plugin で Workers ランタイム上の開発サーバーを起動する。
 - `pnpm test` は Vite+ のテストランナーを使う。HOMEが書き込み不可のサンドボックスでは Cloudflare Vite plugin の dev-registry 作成に失敗することがあるため、その場合は書き込み可能な一時ディレクトリを `HOME` に設定して実行する。
 - `pnpm build` は `.cloudflare/output/v1/workers/default/bundle/index.js` を生成する。
-- 通常のデプロイは `main` へのマージを契機に Cloudflare Workers Builds が行う（Build: `npx cf build`、Deploy: `npx cf deploy --prebuilt`）。手動で `pnpm deploy` を実行する前に、本当に必要かを確認する。
+- 通常のデプロイは `main` へのマージを契機に Cloudflare Workers Builds が行う（Build: `npx cf build`、Deploy: `npx cf deploy --prebuilt`）。`pnpm deploy` は Cloudflare への手動デプロイ用で、実行には Cloudflare のアカウント・認証情報が必要。通常は自動デプロイを使い、手動実行前に本当に必要かを確認する。
 - ルートCAストアの更新: `node scripts/generate-root-ca-store.mjs`（引数なしで https://curl.se/ca/cacert.pem を取得。手元のバンドルを使う場合はパスを渡す）。生成された `src/shared/root-ca-store.json` はコミットし、手で編集しない。
 
 ## アーキテクチャ
@@ -67,7 +69,8 @@ pnpm run deploy:dry-run
 - サーバーの `CertificateVerify` / Finished、ホスト名検証、提示チェーン全体の署名検証、OCSP/CRL、各ブラウザ固有のルートストア照合は行わない。
 - 入力したホスト名を第三者の検査APIへ送信しない。
 - レート制限はアプリ自体に実装されていない。公開時の保護にはCloudflareのRate limiting rulesやWorkers Rate Limiting bindingが必要である。
-- テストfixtureの証明書と秘密鍵はテスト専用。実在するCAの鍵や公開証明書と誤認しない。`tests/fixtures/leaf-p256.key` をテスト以外に再利用しない。
+- ローカル開発サーバー（Miniflare/workerd）は本番環境と同じ宛先制限を保証しない。外部に公開しない。
+- TLS統合テストの証明書と秘密鍵はテスト専用のローカル生成fixture。実在するCAや公開証明書とは無関係で、`tests/fixtures/leaf-p256.key` はテスト以外に再利用しない。
 - CloudflareのAPIトークン、OAuth認証情報、秘密鍵などをリポジトリへコミットしない。
 
 ## ブランチ戦略
@@ -83,4 +86,4 @@ pnpm run deploy:dry-run
 - UIの結果表示はXSSを避けるため `textContent` を使う。CSPの `script-src 'self'` を緩めない。
 - 入力ホスト名の検証を socket 接続前に行う。443番ポート固定の制約を外さない。
 - `src/shared/root-ca-store.json` を更新した場合は、スナップショット日付とルート数をREADMEに反映し、テストを実行する。
-- READMEは判定方法・制約・開発手順の正本として保つ。挙動を変えたらREADMEも更新する。
+- README.md はプロジェクトと実装の説明、AGENTS.md は開発・テスト・デプロイ・Git運用など開発者向け情報を置く。挙動を変えたらREADMEも更新する。
