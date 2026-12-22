@@ -17,7 +17,7 @@ function failure(message: string): HostnameResult {
 export function normalizeHostname(rawInput: string): HostnameResult {
   const input = rawInput.trim();
   if (!input) {
-    return failure("ホスト名（FQDN）を入力してください。例: www.example.com");
+    return failure("ホスト名（FQDN）を入力してください。例: github.com");
   }
   if (input.length > MAX_INPUT_LENGTH) {
     return failure("入力が長すぎます。FQDNのみを入力してください。");
@@ -78,7 +78,7 @@ export function normalizeHostname(rawInput: string): HostnameResult {
 
   const labels = hostname.split(".");
   if (labels.length < 2) {
-    return failure("公開FQDN（例: www.example.com）を入力してください。");
+    return failure("公開FQDN（例: github.com）を入力してください。");
   }
   if (
     labels.some(
