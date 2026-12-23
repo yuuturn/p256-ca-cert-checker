@@ -328,6 +328,7 @@ describe("Hono API", () => {
     expect(faviconText).toContain("<svg");
     expect(faviconText).toContain('viewBox="0 0 64 64"');
     expect(faviconText).toContain("#1769aa");
+    expect(faviconText).not.toContain("rx=");
     const healthPayload = (await health.json()) as { ok: boolean };
     expect(healthPayload.ok).toBe(true);
   });
@@ -340,6 +341,19 @@ describe("Hono API", () => {
     const pageText = await page.text();
     expect(pageText).toContain("input { width: 100%;");
     expect(pageText).toContain(".form-row { display: grid; grid-template-columns: 1fr; }");
+  });
+
+  it("uses square corners for all UI enclosures", async () => {
+    const app = createApp(() => {
+      throw new Error("connector must not be used");
+    });
+    const page = await app.request("/");
+    const pageText = await page.text();
+    const radii = [...pageText.matchAll(/border-radius:\s*([^;]+);/g)].map((match) =>
+      match[1]!.trim(),
+    );
+    expect(radii.length).toBeGreaterThan(0);
+    expect(radii.every((value) => value === "0")).toBe(true);
   });
 
   it("rejects a local hostname before opening a socket", async () => {
