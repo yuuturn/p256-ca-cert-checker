@@ -13,13 +13,14 @@
 - 公開URL: https://p256-ca-cert-checker.yfujii.net/（カスタムドメイン）
 - 予備URL: https://p256-ca-cert-checker.yuuturn5.workers.dev
 - スタック: Hono 5 / Vite+ 1.11.1 / Cloudflare Vite plugin 2.2.3 / `cf` 1.3.0 / TypeScript 7.1.2
-- 実行環境: Node.js 26.15.1、pnpm 12.15.0（`.node-version` で固定。Cloudflare Workers Buildsのビルド環境にも適用される）
+- 実行環境: Node.js 26.15.1（`.node-version`）、pnpm 12.15.0（`package.json` の `packageManager`）
 - 着想元: [Qiita記事](https://qiita.com/belgianbeer/items/ba670ef591090475b33b) と [belgianbeer/check-p256-ca](https://github.com/belgianbeer/check-p256-ca)
 
 ## コマンド
 
 ```sh
 pnpm install
+pnpm run check:biome
 pnpm dev
 pnpm test
 pnpm typecheck
@@ -28,9 +29,12 @@ pnpm build
 pnpm run deploy:dry-run
 ```
 
-- `pnpm run check` は `cf workers types && vp check && tsc --noEmit` を実行する。
+- `pnpm run check` はBiomeによるチェックと `pnpm run typecheck`（Workers型定義の生成と `tsc --noEmit`）を実行する。
+- `pnpm run check:biome` はBiomeのlint・formatを検査する。`pnpm run lint` はlintのみ、`pnpm run fmt` はformatの書き込みを行う。生成済みのルートCAストアとpnpmロックファイルはBiomeの対象外。
+- `pnpm install` 時にlefthookがGit hookを設定する。未設定の場合は `pnpm exec lefthook install` を実行する。pre-commitではステージ済みのパスを対象とするBiomeのlint・formatチェックと、Vitestの全テストを実行する。フックは自動修正や再ステージを行わない。
+- GitHub ActionsのCIは `main` 向けのPull Requestと `main` へのpushでリポジトリ全体のBiomeチェック、テスト、typecheck、buildを実行する。CIからのデプロイは行わない。
 - `pnpm dev` は Vite+ と Cloudflare Vite plugin で Workers ランタイム上の開発サーバーを起動する。
-- `pnpm test` は Vite+ のテストランナーを使う。HOMEが書き込み不可のサンドボックスでは Cloudflare Vite plugin の dev-registry 作成に失敗することがあるため、その場合は書き込み可能な一時ディレクトリを `HOME` に設定して実行する。
+- `pnpm test` は Vite+ に同梱のVitestを使う。HOMEが書き込み不可のサンドボックスでは Cloudflare Vite plugin の dev-registry 作成に失敗することがあるため、その場合は書き込み可能な一時ディレクトリを `HOME` に設定して実行する。
 - `pnpm build` は `.cloudflare/output/v1/workers/default/bundle/index.js` を生成する。
 - 通常のデプロイは `main` へのマージを契機に Cloudflare Workers Builds が行う（Build: `npx cf build`、Deploy: `npx cf deploy --prebuilt`）。`pnpm deploy` は Cloudflare への手動デプロイ用で、実行には Cloudflare のアカウント・認証情報が必要。通常は自動デプロイを使い、手動実行前に本当に必要かを確認する。
 - ルートCAストアの更新: `node scripts/generate-root-ca-store.mjs`（引数なしで https://curl.se/ca/cacert.pem を取得。手元のバンドルを使う場合はパスを渡す）。生成された `src/shared/root-ca-store.json` はコミットし、手で編集しない。

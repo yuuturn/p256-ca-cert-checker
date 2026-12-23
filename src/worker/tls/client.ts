@@ -22,12 +22,7 @@ export interface SocketLike {
 export type TlsConnector = (hostname: string, port: number) => SocketLike;
 
 export type TlsProbeErrorCode =
-  | "timeout"
-  | "connection"
-  | "connection-closed"
-  | "handshake"
-  | "unsupported"
-  | "protocol";
+  "timeout" | "connection" | "connection-closed" | "handshake" | "unsupported" | "protocol";
 
 export class TlsProbeError extends Error {
   readonly code: TlsProbeErrorCode;

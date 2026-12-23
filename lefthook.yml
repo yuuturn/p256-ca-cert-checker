@@ -1,0 +1,7 @@
+pre-commit:
+  parallel: true
+  commands:
+    biome:
+      run: pnpm run check:biome --staged --no-errors-on-unmatched
+    test:
+      run: pnpm test
