@@ -49,4 +49,4 @@ TLS 1.2 / TLS 1.3 に対応しますが、鍵交換グループは P-256 (secp25
 
 ## 開発者向け情報
 
-開発・テスト・デプロイ・Git運用の手順は [AGENTS.md](AGENTS.md) を参照してください。
+開発・テスト・デプロイ・Git運用の手順は [AGENTS.md](AGENTS.md) を参照してください。pre-commitではlefthookがBiomeのlint・formatとVitestを実行し、GitHub Actionsでは同じチェックに加えてtypecheckとbuildを実行します。

@@ -11,9 +11,10 @@
     "test": "vp test run",
     "test:watch": "vp test",
     "typecheck": "cf workers types && tsc --noEmit",
-    "lint": "vp lint",
-    "fmt": "vp fmt",
-    "check": "cf workers types && vp check && tsc --noEmit",
+    "lint": "biome lint .",
+    "fmt": "biome format --write .",
+    "check:biome": "biome check",
+    "check": "pnpm run check:biome && pnpm run typecheck",
     "deploy": "cf deploy",
     "deploy:dry-run": "cf deploy --dry-run"
   },
@@ -21,9 +22,11 @@
     "hono": "^5.0.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@cloudflare/vite-plugin": "^2.2.3",
     "@types/node": "^26.6.12",
     "cf": "^1.3.0",
+    "lefthook": "^2.3.3",
     "typescript": "^7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "vite-plus": "1.11.1"

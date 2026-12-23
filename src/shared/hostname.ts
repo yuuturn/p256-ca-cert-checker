@@ -1,6 +1,5 @@
 export type HostnameResult =
-  | { ok: true; hostname: string; port: number }
-  | { ok: false; message: string };
+  { ok: true; hostname: string; port: number } | { ok: false; message: string };
 
 const MAX_HOSTNAME_LENGTH = 253;
 const MAX_INPUT_LENGTH = 2048;
