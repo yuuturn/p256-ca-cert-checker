@@ -332,6 +332,16 @@ describe("Hono API", () => {
     expect(healthPayload.ok).toBe(true);
   });
 
+  it("uses a full-width grid layout for the hostname form on mobile", async () => {
+    const app = createApp(() => {
+      throw new Error("connector must not be used");
+    });
+    const page = await app.request("/");
+    const pageText = await page.text();
+    expect(pageText).toContain("input { width: 100%;");
+    expect(pageText).toContain(".form-row { display: grid; grid-template-columns: 1fr; }");
+  });
+
   it("rejects a local hostname before opening a socket", async () => {
     let connectorCalled = false;
     const app = createApp(() => {
