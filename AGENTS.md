@@ -85,6 +85,7 @@ pnpm run deploy:dry-run
 ## 注意事項
 
 - UIの結果表示はXSSを避けるため `textContent` を使う。CSPの `script-src 'self'` を緩めない。
+- UIの囲い（カード、入力欄、ボタン、バッジ、出典カード等）は角丸にしない（`border-radius` は0）。
 - 入力ホスト名の検証を socket 接続前に行う。443番ポート固定の制約を外さない。
 - `src/shared/root-ca-store.json` を更新した場合は、スナップショット日付とルート数をREADMEに反映し、テストを実行する。
 - README.md はプロジェクトと実装の説明、AGENTS.md は開発・テスト・デプロイ・Git運用など開発者向け情報を置く。挙動を変えたらREADMEも更新する。
