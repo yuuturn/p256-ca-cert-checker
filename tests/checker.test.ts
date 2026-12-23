@@ -313,6 +313,8 @@ describe("Hono API", () => {
     expect(pageText).toContain('placeholder="github.com"');
     expect(pageText).toContain('id="example-button">github.com</button>');
     expect(pageText).not.toContain("www.example.com");
+    expect(pageText).not.toContain("topbar-note");
+    expect(pageText).not.toContain("TLS 1.2 / TLS 1.3 · Cloudflare Workers");
     expect(pageText).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg">');
     expect(pageText).toContain("https://github.com/yuuturn/p256-ca-cert-checker");
     expect(pageText).toContain("https://qiita.com/belgianbeer/items/ba670ef591090475b33b");
