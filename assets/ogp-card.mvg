@@ -1,0 +1,100 @@
+push graphic-context
+fill rgb(16,36,58)
+stroke none
+rectangle 0,0 1199,79
+fill rgb(23,105,170)
+rectangle 56,18 98,60
+fill none
+stroke white
+stroke-width 5
+path 'M 66,39 L 75,48 L 89,31'
+stroke none
+fill white
+font '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
+font-size 23
+text 112,51 'P-256 CA CHECKER'
+fill rgb(219,231,242)
+font-size 16
+text 781,49 'TLS CERTIFICATE CHAIN INSPECTOR'
+fill rgb(22,143,121)
+font-size 16
+text 70,140 'CERTIFICATE CHAIN INSPECTOR'
+fill rgb(16,36,58)
+font-size 53
+text 70,216 'CA証明書のP-256鍵を'
+text 70,277 'チェック'
+fill rgb(95,113,132)
+font-size 22
+text 70,332 'TLS証明書チェーンを調べて、'
+text 70,365 'CA公開鍵がECDSA P-256かを確認。'
+fill white
+stroke rgb(216,226,235)
+stroke-width 2
+rectangle 70,407 580,484
+stroke none
+fill rgb(16,36,58)
+font-size 21
+text 94,455 'github.com'
+fill rgb(23,105,170)
+rectangle 442,407 580,484
+fill white
+font-size 19
+text 478,455 'Check'
+fill rgb(95,113,132)
+font-size 15
+text 70,523 'ホスト名を入力するだけ。HTTPS 443番をチェック'
+fill white
+stroke rgb(216,226,235)
+stroke-width 2
+rectangle 665,119 1145,563
+stroke none
+fill rgb(95,113,132)
+font-size 16
+text 698,158 'TLS CERTIFICATE CHAIN'
+fill rgb(22,143,121)
+font-size 14
+text 1042,158 '3 STEPS'
+fill rgb(248,250,252)
+stroke rgb(216,226,235)
+stroke-width 1
+rectangle 692,179 1118,263
+rectangle 692,273 1118,357
+rectangle 692,367 1118,451
+stroke none
+fill rgb(184,200,215)
+rectangle 718,240 723,292
+rectangle 718,334 723,386
+fill rgb(23,105,170)
+rectangle 710,198 735,223
+fill rgb(22,143,121)
+rectangle 710,292 735,317
+rectangle 710,386 735,411
+fill white
+font-size 15
+text 717,216 '1'
+text 717,310 '2'
+text 717,404 '3'
+fill rgb(16,36,58)
+font-size 18
+text 753,211 'サーバー証明書'
+text 753,305 '中間CA証明書'
+text 753,399 'ルートCA'
+fill rgb(95,113,132)
+font-size 13
+text 753,238 '接続先から証明書を取得'
+text 753,332 'チェーン内のCA公開鍵を確認'
+text 753,426 '公開ルートCAと照合'
+fill rgb(70,91,112)
+font-size 12
+text 1051,215 'LEAF'
+text 1054,309 'CA'
+text 1042,403 'ROOT'
+fill rgb(234,241,247)
+rectangle 692,467 1118,539
+fill rgb(64,86,107)
+font-size 14
+text 713,492 'CA公開鍵の種類を判定'
+fill rgb(23,105,170)
+font-size 18
+text 713,521 'ECDSA P-256  ·  P-384  ·  RSA'
+pop graphic-context

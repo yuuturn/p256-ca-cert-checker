@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { CLIENT_JS } from "./client";
 import { FAVICON_SVG } from "./favicon";
+import { OGP_IMAGE_BYTES } from "./og-image";
 import { HOME_PAGE } from "./page";
 import { checkHostnameWithConnector } from "./check-core";
 import type { CheckErrorCode, CheckFailure } from "../shared/types";
@@ -57,6 +58,12 @@ export function createApp(connector: TlsConnector) {
   app.get("/favicon.svg", (c) =>
     c.body(FAVICON_SVG, 200, {
       "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=86400",
+    }),
+  );
+  app.get("/ogp.png", (c) =>
+    c.body(OGP_IMAGE_BYTES, 200, {
+      "Content-Type": "image/png",
       "Cache-Control": "public, max-age=86400",
     }),
   );
