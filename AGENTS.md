@@ -69,7 +69,7 @@ pnpm run deploy:dry-run
 ## 制約
 
 - TLS 1.2 / TLS 1.3 に対応するが、鍵交換グループはP-256のみ。TLS 1.3のHelloRetryRequestやP-256以外のkey_shareには未対応。
-- 接続は443番ポート、入力は公開FQDNのみ。IPアドレス、ローカル向けホスト名、任意ポート、パスは拒否する。
+- 接続先は公開FQDNのTCPポート（1〜65535、省略時は443番）。`https://` / `http://` プレフィックスと `:port` 指定を許可する（`https://github.com/`、`github.com:8080` など）。IPアドレス、ローカル向けホスト名、パス・クエリ、範囲外ポートは拒否する。SNIにはホスト名のみを送る。
 - Cloudflare Workersのoutbound TCP制限により、Cloudflareでプロキシされたホストは本番で検査できない場合がある（`www.example.com` はその代表例）。UIの入力例には本番で検査できるホストを使う。
 - サーバーの `CertificateVerify` / Finished、ホスト名検証、提示チェーン全体の署名検証、OCSP/CRL、各ブラウザ固有のルートストア照合は行わない。
 - 入力したホスト名を第三者の検査APIへ送信しない。
@@ -90,6 +90,6 @@ pnpm run deploy:dry-run
 
 - UIの結果表示はXSSを避けるため `textContent` を使う。CSPの `script-src 'self'` を緩めない。
 - UIの囲い（カード、入力欄、ボタン、バッジ、出典カード等）は角丸にしない（`border-radius` は0）。
-- 入力ホスト名の検証を socket 接続前に行う。443番ポート固定の制約を外さない。
+- 入力ホスト名・ポートの検証を socket 接続前に行う。公開FQDNとポート1〜65535の制約を外さない。
 - `src/shared/root-ca-store.json` を更新した場合は、スナップショット日付とルート数をREADMEに反映し、テストを実行する。
 - README.md はプロジェクトと実装の説明、AGENTS.md は開発・テスト・デプロイ・Git運用など開発者向け情報を置く。挙動を変えたらREADMEも更新する。

@@ -7,6 +7,7 @@ import { findRootCaCandidates } from "../src/shared/root-ca-lookup";
 import { normalizeDistinguishedName } from "../src/shared/dn";
 import { normalizeHostname } from "../src/shared/hostname";
 import { analyzeCertificateChain } from "../src/worker/certificate-analysis";
+import { checkHostnameWithConnector } from "../src/worker/check-core";
 import { createApp } from "../src/worker/app";
 import {
   probeCertificateChain,
@@ -134,15 +135,58 @@ describe("hostname validation", () => {
       hostname: "www.example.com",
       port: 443,
     });
+    expect(normalizeHostname("https://github.com/")).toEqual({
+      ok: true,
+      hostname: "github.com",
+      port: 443,
+    });
+    expect(normalizeHostname("https://github.com")).toEqual({
+      ok: true,
+      hostname: "github.com",
+      port: 443,
+    });
+    expect(normalizeHostname("github.com:8080")).toEqual({
+      ok: true,
+      hostname: "github.com",
+      port: 8080,
+    });
+    expect(normalizeHostname("https://github.com:8888")).toEqual({
+      ok: true,
+      hostname: "github.com",
+      port: 8888,
+    });
+    expect(normalizeHostname("HTTPS://GitHub.COM:8443/")).toEqual({
+      ok: true,
+      hostname: "github.com",
+      port: 8443,
+    });
+    expect(normalizeHostname("github.com.:443")).toEqual({
+      ok: true,
+      hostname: "github.com",
+      port: 443,
+    });
   });
 
   it.each([
     "localhost",
+    "localhost:8443",
     "127.0.0.1",
+    "127.0.0.1:8443",
     "https://2130706433",
-    "www.example.com:8443",
+    "ftp://www.example.com",
     "www.example.com/path",
+    "www.example.com:8443/path",
+    "https://www.example.com:8443/path",
     "host.internal",
+    "www.example.com:0",
+    "www.example.com:65536",
+    "www.example.com:-1",
+    "www.example.com:",
+    "www.example.com:https",
+    "www.example.com:8080:443",
+    "https://user@www.example.com:8443",
+    "[::1]:443",
+    "https://[::1]:8443",
   ])("rejects unsafe or unsupported input %s", (hostname) => {
     expect(normalizeHostname(hostname).ok).toBe(false);
   });
@@ -386,5 +430,64 @@ describe("Hono API", () => {
     });
     expect(response.status).toBe(400);
     expect(connectorCalled).toBe(false);
+  });
+
+  it("rejects an invalid port before opening a socket", async () => {
+    let connectorCalled = false;
+    const app = createApp(() => {
+      connectorCalled = true;
+      throw new Error("must not connect");
+    });
+    const response = await app.request("/api/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hostname: "https://example.com:70000" }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ ok: false, code: "INVALID_HOSTNAME" });
+    expect(connectorCalled).toBe(false);
+  });
+
+  it("checks TLS on the specified port with SNI set to the bare hostname", async () => {
+    const { server, port } = await startTlsServer("TLSv1.3");
+    try {
+      const calls: { hostname: string; port: number }[] = [];
+      const app = createApp((hostname, connectPort) => {
+        calls.push({ hostname, port: connectPort });
+        return connectNodeSocket(port);
+      });
+      const response = await app.request("/api/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hostname: `https://example.com:${port}/` }),
+      });
+      expect(response.status).toBe(200);
+      const payload = (await response.json()) as {
+        ok: boolean;
+        hostname: string;
+        port: number;
+        verdict: string;
+      };
+      expect(payload.ok).toBe(true);
+      expect(payload.hostname).toBe("example.com");
+      expect(payload.port).toBe(port);
+      expect(payload.verdict).toBe("p256-ca-detected");
+      expect(calls).toEqual([{ hostname: "example.com", port }]);
+
+      const defaultPortResult = await checkHostnameWithConnector(
+        "https://example.com/",
+        (hostname, connectPort) => {
+          expect(connectPort).toBe(443);
+          expect(hostname).toBe("example.com");
+          return connectNodeSocket(port);
+        },
+      );
+      expect(defaultPortResult.ok).toBe(true);
+      if (defaultPortResult.ok) {
+        expect(defaultPortResult.port).toBe(443);
+      }
+    } finally {
+      await stopServer(server);
+    }
   });
 });

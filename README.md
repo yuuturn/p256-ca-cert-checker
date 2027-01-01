@@ -1,6 +1,6 @@
 # P-256 CA Certificate Checker
 
-ホスト名を入力して、HTTPS 443番でサーバーが提示する証明書チェーンに ECDSA P-256 の CA 公開鍵が含まれているか確認する Cloudflare Workers サイトです。Hono を Worker/API に、Vite+ を開発・テスト・ビルドのツールチェーンに使用します。
+ホスト名やURLを入力して、指定したポート（省略時は HTTPS 443番）でサーバーが提示する証明書チェーンに ECDSA P-256 の CA 公開鍵が含まれているか確認する Cloudflare Workers サイトです。Hono を Worker/API に、Vite+ を開発・テスト・ビルドのツールチェーンに使用します。
 
 ## SNS共有
 
@@ -37,7 +37,8 @@ Cloudflare Worker の標準 `fetch()` では接続先のTLS証明書チェーン
 
 TLS 1.2 / TLS 1.3 に対応しますが、鍵交換グループは P-256 (secp256r1) のみです。TLS 1.2 でも P-384 や X25519 など P-256 以外だけを選ぶサーバーは検査できません。TLS 1.3 は一時key_shareとして P-256 のみを送り、cipher suiteは AES-GCM/SHA-256 または AES-GCM/SHA-384 に対応します。TLS 1.3 の HelloRetryRequest や未対応cipher suiteのサーバーは検査できません。ハンドシェイクは最大8秒、サーバー提示チェーンは最大10枚、DER証明書ごとに最大32KiB、合計受信256KiBに制限しています。
 
-- 入力は公開FQDNのみです。IPアドレス、ローカル向けホスト名、任意ポート、パスは受け付けず、443番にのみ接続します。FQDNの文字列検査であり、DNS解決後の接続先IPアドレスが公開アドレスかまでは検証しません。Cloudflare公式の [TCP sockets](https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/) は、Cloudflare IP範囲、localhost、プライベートネットワークIPへの接続を拒否すると記載しています。管理版Workersではこのプラットフォーム制限に依存します。
+- 入力は公開FQDN（FQDNのみ、`https://` などのスキーム付き、`:port` のポート指定付き）を受け付けます。例: `github.com`、`https://github.com/`、`github.com:8443`、`https://github.com:8443`（ルートの `/` のみ許可）。スキームは `https://` と `http://` を受け付け、接続は常にTLSで行います。ポートは1〜65535の整数を指定でき、省略時は443番に接続します。TLSのSNI（Server Name Indication）にはポートを含まないホスト名のみを送ります。
+- IPアドレス（IPv4/IPv6）、ローカル向けホスト名、パス・クエリ・フラグメント、ユーザー情報（`user@host`）、1〜65535以外のポートは受け付けず、socket接続前に拒否します。FQDNの文字列検査であり、DNS解決後の接続先IPアドレスが公開アドレスかまでは検証しません。Cloudflare公式の [TCP sockets](https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/) は、Cloudflare IP範囲、localhost、プライベートネットワークIP、25番（SMTP）ポートへの接続を拒否すると記載しています。管理版Workersではこのプラットフォーム制限に依存します。
 - CDNやリバースプロキシがTLSを終端する場合、その公開エンドポイントの証明書を調べます。オリジン証明書とは限りません。Cloudflareでプロキシされたホストは、Workerのoutbound TCP制限で検査できない場合があります。
 - 入力したホスト名を第三者の検査APIへ送信しません。ブラウザから同一オリジンのWorkerへ送り、Workerが接続します。
 - このアプリ自体はレート制限を持ちません。公開前に、Cloudflareの [Rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/) や [Workers Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) などで `/api/check` のレート制限を設定してください。独自ドメインでWAFを使う場合も、`workers.dev` やプレビュー経路が未保護にならないようにしてください。WAFやbindingは厳密な全体上限を保証しないため、必要に応じて認証や追加の制限を検討してください。
