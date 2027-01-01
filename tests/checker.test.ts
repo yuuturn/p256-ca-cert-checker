@@ -301,12 +301,13 @@ describe.each(["TLSv1.2", "TLSv1.3"] as const)("certificate probe (%s)", (versio
 });
 
 describe("Hono API", () => {
-  it("returns the page, favicon, and health response", async () => {
+  it("returns the page, favicon, OGP image, and health response", async () => {
     const app = createApp(() => {
       throw new Error("connector must not be used");
     });
     const page = await app.request("/");
     const health = await app.request("/api/health");
+    const ogpImage = await app.request("/ogp.png");
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toContain("script-src 'self'");
     const pageText = await page.text();
@@ -316,6 +317,14 @@ describe("Hono API", () => {
     expect(pageText).not.toContain("topbar-note");
     expect(pageText).not.toContain("TLS 1.2 / TLS 1.3 · Cloudflare Workers");
     expect(pageText).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg">');
+    expect(pageText).toContain("<title>CA証明書のP-256鍵をチェック｜P-256 CAチェッカー</title>");
+    expect(pageText).toContain(
+      '<link rel="canonical" href="https://p256-ca-cert-checker.yfujii.net/">',
+    );
+    expect(pageText).toContain(
+      '<meta property="og:image" content="https://p256-ca-cert-checker.yfujii.net/ogp.png">',
+    );
+    expect(pageText).toContain('<meta name="twitter:card" content="summary_large_image">');
     expect(pageText).toContain("https://github.com/yuuturn/p256-ca-cert-checker");
     expect(pageText).toContain("https://qiita.com/belgianbeer/items/ba670ef591090475b33b");
     expect(pageText).toContain("https://github.com/belgianbeer/check-p256-ca");
@@ -331,6 +340,12 @@ describe("Hono API", () => {
     expect(faviconText).toContain('viewBox="0 0 64 64"');
     expect(faviconText).toContain("#1769aa");
     expect(faviconText).not.toContain("rx=");
+    expect(ogpImage.status).toBe(200);
+    expect(ogpImage.headers.get("content-type")).toContain("image/png");
+    expect(ogpImage.headers.get("cache-control")).toContain("max-age=86400");
+    const ogpImageBytes = new Uint8Array(await ogpImage.arrayBuffer());
+    expect([...ogpImageBytes.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    expect([...ogpImageBytes.subarray(16, 24)]).toEqual([0, 0, 4, 176, 0, 0, 2, 118]);
     const healthPayload = (await health.json()) as { ok: boolean };
     expect(healthPayload.ok).toBe(true);
   });
