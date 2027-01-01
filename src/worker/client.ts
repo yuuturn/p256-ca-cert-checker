@@ -44,7 +44,7 @@ export const CLIENT_JS = [
   "",
   '  const meta = makeText("div", "meta-grid", "");',
   "  const metaItems = [",
-  '    ["検査対象", payload.hostname],',
+  '    ["検査対象", payload.port !== 443 ? payload.hostname + ":" + payload.port : payload.hostname],',
   '    ["TLSプロトコル", payload.tlsProtocol],',
   '    ["検査時刻", new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short" }).format(new Date(payload.checkedAt))],',
   "  ];",

@@ -10,13 +10,13 @@ function failure(message: string): HostnameResult {
 }
 
 /**
- * Normalize a public DNS hostname for SNI and outbound TLS probing.
- * Only HTTPS port 443 is allowed to avoid turning this endpoint into a TCP scanner.
+ * Normalize a public DNS hostname (optionally with an http(s):// scheme and/or
+ * a port) for SNI and outbound TLS probing. The port defaults to 443.
  */
 export function normalizeHostname(rawInput: string): HostnameResult {
   const input = rawInput.trim();
   if (!input) {
-    return failure("ホスト名（FQDN）を入力してください。例: github.com");
+    return failure("ホスト名（FQDN）またはURLを入力してください。例: github.com");
   }
   if (input.length > MAX_INPUT_LENGTH) {
     return failure("入力が長すぎます。FQDNのみを入力してください。");
@@ -50,8 +50,21 @@ export function normalizeHostname(rawInput: string): HostnameResult {
   if (value.includes("@")) {
     return failure("ユーザー情報を含むURLには対応していません。FQDNを入力してください。");
   }
-  if (value.includes(":")) {
-    return failure("ポート指定とIPアドレスには対応していません。FQDNを入力してください。");
+
+  let port = DEFAULT_TLS_PORT;
+  const colonIndex = value.indexOf(":");
+  if (colonIndex !== -1) {
+    const portText = value.slice(colonIndex + 1);
+    if (!/^[0-9]{1,5}$/.test(portText)) {
+      return failure(
+        "ポート番号は1〜65535の整数で指定してください（IPv6アドレスは指定できません）。",
+      );
+    }
+    port = Number(portText);
+    if (port < 1 || port > 65535) {
+      return failure("ポート番号は1〜65535の範囲で指定してください。");
+    }
+    value = value.slice(0, colonIndex);
   }
 
   if (value.endsWith(".")) {
@@ -98,7 +111,7 @@ export function normalizeHostname(rawInput: string): HostnameResult {
     return failure("公開されているFQDNを入力してください。");
   }
 
-  return { ok: true, hostname, port: DEFAULT_TLS_PORT };
+  return { ok: true, hostname, port };
 }
 
 export function formatHostAndPort(hostname: string, port: number): string {
