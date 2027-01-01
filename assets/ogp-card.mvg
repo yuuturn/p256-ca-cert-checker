@@ -34,7 +34,7 @@ rectangle 70,407 580,484
 stroke none
 fill rgb(16,36,58)
 font-size 21
-text 94,455 'github.com'
+text 94,455 'apple.com'
 fill rgb(23,105,170)
 rectangle 442,407 580,484
 fill white

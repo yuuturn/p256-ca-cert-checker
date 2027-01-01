@@ -355,8 +355,8 @@ describe("Hono API", () => {
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toContain("script-src 'self'");
     const pageText = await page.text();
-    expect(pageText).toContain('placeholder="github.com"');
-    expect(pageText).toContain('id="example-button">github.com</button>');
+    expect(pageText).toContain('placeholder="apple.com"');
+    expect(pageText).toContain('id="example-button">apple.com</button>');
     expect(pageText).not.toContain("www.example.com");
     expect(pageText).not.toContain("topbar-note");
     expect(pageText).not.toContain("TLS 1.2 / TLS 1.3 · Cloudflare Workers");
@@ -374,7 +374,7 @@ describe("Hono API", () => {
     expect(pageText).toContain("https://github.com/belgianbeer/check-p256-ca");
     const appJs = await app.request("/app.js");
     expect(appJs.status).toBe(200);
-    expect(await appJs.text()).toContain('input.value = "github.com"');
+    expect(await appJs.text()).toContain('input.value = "apple.com"');
     const favicon = await app.request("/favicon.svg");
     expect(favicon.status).toBe(200);
     expect(favicon.headers.get("content-type")).toContain("image/svg+xml");
