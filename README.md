@@ -6,6 +6,14 @@
 
 トップページには、Web UIと同じ配色・見出しを使った1200×630のOGP画像を設定しています。`/ogp.png`として配信し、Open GraphとX (Twitter) の大きな画像カードに対応します。
 
+- Slackなどのリンクプレビューは画像の中央を正方形に切り抜いてサムネイル表示するため、文字や入力欄のモックは中央の安全領域（x=350〜850程度）に収め、左右には文字を含まない装飾のみを配置しています。
+- 入力欄のモックは空欄にしており、入力例のドメインを変更してもOGP画像の再生成は不要です。
+- OGP画像を変更するときは `assets/ogp-card.mvg` を編集し、次のコマンドで `src/worker/ogp-image.png` を再生成します（サイズは1200×630のまま維持してください）。
+
+  ```sh
+  magick -size 1200x630 xc:'#f4f7fa' -draw "$(cat assets/ogp-card.mvg)" -depth 8 -strip PNG24:src/worker/ogp-image.png
+  ```
+
 ## 着想元
 
 このチェッカーは、以下の Qiita 記事に着想を得ています。
