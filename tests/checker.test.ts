@@ -380,6 +380,26 @@ describe("Hono API", () => {
     expect(pageText).toContain("https://github.com/yuuturn/p256-ca-cert-checker");
     expect(pageText).toContain("https://qiita.com/belgianbeer/items/ba670ef591090475b33b");
     expect(pageText).toContain("https://github.com/belgianbeer/check-p256-ca");
+    expect(pageText).toContain(
+      "https://blog.google/security/keeping-https-connections-safe-in-chrome/",
+    );
+    expect(pageText).toContain(
+      "https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/",
+    );
+    expect(pageText).toContain("https://github.com/apple/apple-root-program/blob/main/policy.md");
+    expect(pageText).toContain(
+      "https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c?pli=1",
+    );
+    expect(pageText).toContain("政府・標準化機関の案内");
+    expect(pageText).toContain(
+      "https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/",
+    );
+    expect(pageText).toContain(
+      "https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition",
+    );
+    expect(pageText).toContain("2027年3月15日");
+    expect(pageText).toContain("2027年1月15日");
+    expect(pageText).toContain("WebView2");
     const appJs = await app.request("/app.js");
     expect(appJs.status).toBe(200);
     expect(await appJs.text()).toContain('input.value = "apple.com"');

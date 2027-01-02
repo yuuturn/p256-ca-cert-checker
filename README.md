@@ -54,12 +54,19 @@ TLS 1.2 / TLS 1.3 に対応しますが、鍵交換グループは P-256 (secp25
 - 入力したホスト名を第三者の検査APIへ送信しません。ブラウザから同一オリジンのWorkerへ送り、Workerが接続します。
 - このアプリ自体はレート制限を持ちません。公開前に、Cloudflareの [Rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/) や [Workers Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) などで `/api/check` のレート制限を設定してください。独自ドメインでWAFを使う場合も、`workers.dev` やプレビュー経路が未保護にならないようにしてください。WAFやbindingは厳密な全体上限を保証しないため、必要に応じて認証や追加の制限を検討してください。
 
+## 政府・標準化機関の案内
+
+- [NSA: USG Follow-Up Joint Statement on Post-Quantum Cryptography](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/)（2026年12月30日） — ODNI、ONCD、NSA、CISA、NISTの共同声明です。DSA、非推奨のDiffie-Hellmanグループ、楕円曲線ペアリング暗号、P-384/P-521以外の素数体楕円曲線（P-256、Ed25519など）を、優先的にPQCへ移行すべき対象として挙げています。P-256やEd25519は「直ちに緩和」の対象ではなく、NSAのCSAとNIST/CISAの指針に従って速やかに移行するよう求めています。
+- [NIST CSRC: Cryptographic Algorithm Transition Timelines](https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition)（2026年12月30日） — P-256やEd25519を含む384bit未満の楕円曲線は現在非推奨で、2027年12月31日を過ぎると既存の保護情報の署名検証・鍵再計算を除き許可されません。RSAやP-384以上の楕円曲線などの量子脆弱な公開鍵アルゴリズムは2028年12月31日を過ぎると非推奨、2032年12月31日を過ぎると原則許可されない予定です。
+
 ## ブラウザ各社の案内
 
-- [Google Chrome](https://blog.google/security/keeping-https-connections-safe-in-chrome/) — Chrome Root Store に連なるチェーンが対象です。ローカルで信頼されたプライベートPKIは対象外と告知されています。
-- [Microsoft Edge](https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/) — 公開信頼チェーンのCA鍵についての案内です。
-- [Apple Root Program Policy §1.7.1](https://github.com/apple/apple-root-program/blob/main/policy.md) — CA証明書のECDSA P-256鍵の要件を記載しています。
-- [Mozilla dev-security-policy](https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c?pli=1) — Firefoxの公開信頼チェーンに関する案内です。
+主要ブラウザは、2027年3月15日をめどに、公開信頼チェーンにECDSA P-256のCA鍵を含むTLSサーバー証明書の信頼を停止する予定です。適用範囲は各社で異なります。
+
+- [Google Chrome](https://blog.google/security/keeping-https-connections-safe-in-chrome/) — 2027年3月15日（00:00 UTC）から、Chrome Root Storeに連なるチェーンでCA証明書（ルート、中間、クロス署名）にECDSA P-256鍵を含むものを信頼停止予定です。Chrome 164以降で適用予定で、ローカルで信頼されたプライベートPKIとリーフ証明書のP-256鍵は対象外です。詳細は[Chrome Root Programの告知](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o)にあります。
+- [Microsoft Edge](https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/) — 2027年3月15日までに、公開信頼チェーンにECDSA P-256 CA鍵を含むサイト証明書の信頼を停止予定です。WebView2にも適用されます。Windowsのルートストアは2027年2月23日にP-256ルートCAの信頼を削除予定です（[Microsoft Trusted Root Programの告知](https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md#december-4-2026)）。サイト運営者向けの手順は[Microsoft Learn](https://learn.microsoft.com/en-us/microsoft-edge/web-platform/post-quantum-cryptography)にあります。
+- [Apple Root Program Policy §1.7.1](https://github.com/apple/apple-root-program/blob/main/policy.md) — P-256鍵を持つ下位CA証明書（クロス署名を含む）への署名を禁止し、2027年1月15日以降はP-256鍵でサブスクライバー証明書・precertificateに署名することを禁止しています。2027年3月15日にはApple Root Program内のP-256鍵を持つCA証明書を全Trust Purposeでブロック予定です。
+- [Mozilla dev-security-policy](https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c?pli=1) — 2027年3月15日から、Firefoxは公開信頼されるTLS証明書チェーンでP-256署名を含むものの受け入れを停止予定です。P-256鍵を持つ中間CA・ルートCAが対象で、リーフ証明書のP-256鍵は対象外です。
 
 適用範囲や実際の信頼判断はブラウザおよびルートプログラムにより異なります。最新の公式案内を確認してください。
 
