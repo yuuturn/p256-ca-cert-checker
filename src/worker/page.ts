@@ -1,3 +1,5 @@
+import { BROWSER_ANNOUNCEMENTS } from "../shared/announcements";
+
 export const HOME_PAGE = [
   "<!doctype html>",
   '<html lang="ja">',
@@ -129,10 +131,19 @@ export const HOME_PAGE = [
   '      <h2 id="sources-title">ブラウザ各社の案内</h2>',
   '      <p class="source-intro">信頼判断や適用範囲はブラウザ／ルートプログラムにより異なります。詳しくは各社の原文を確認してください。</p>',
   '      <ul class="source-list">',
-  '        <li><a href="https://blog.google/security/keeping-https-connections-safe-in-chrome/" target="_blank" rel="noopener noreferrer">Google Chrome</a><p>Chrome Root Storeに連鎖するチェーンが対象。ローカルで信頼されたプライベートPKIは対象外です。</p></li>',
-  '        <li><a href="https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/" target="_blank" rel="noopener noreferrer">Microsoft Edge</a><p>公開信頼チェーン内のCA公開鍵についての案内です。</p></li>',
-  '        <li><a href="https://github.com/apple/apple-root-program/blob/main/policy.md" target="_blank" rel="noopener noreferrer">Apple Root Program Policy</a><p>§1.7.1にCA証明書のECDSA P-256鍵の要件があります。</p></li>',
-  '        <li><a href="https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c?pli=1" target="_blank" rel="noopener noreferrer">Mozilla Firefox</a><p>公開信頼チェーンの中間・ルートCA鍵についての案内です。</p></li>',
+  ...BROWSER_ANNOUNCEMENTS.map(
+    (announcement) =>
+      `        <li><a href="${announcement.url}" target="_blank" rel="noopener noreferrer">${announcement.vendor}</a><p>${announcement.summary}</p></li>`,
+  ),
+  "      </ul>",
+  "    </section>",
+  '    <section class="sources" aria-labelledby="government-title">',
+  '      <h2 id="government-title">政府・標準化機関の案内</h2>',
+  '      <p class="source-intro">米国政府と標準化機関は、P-256を含む楕円曲線暗号の移行を加速するよう求めています。</p>',
+  '      <ul class="source-list">',
+  '        <li><a href="https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/" target="_blank" rel="noopener noreferrer">NSA: USG Follow-Up Joint Statement on Post-Quantum Cryptography</a><p>2026年12月30日。ODNI・ONCD・NSA・CISA・NISTの共同声明。P-256やEd25519を含むP-384/P-521以外の素数体楕円曲線などを、優先的にPQCへ移行すべき対象として挙げています。</p></li>',
+  '        <li><a href="https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition" target="_blank" rel="noopener noreferrer">NIST CSRC: Cryptographic Algorithm Transition Timelines</a><p>2026年12月30日。P-256やEd25519を含む384bit未満の楕円曲線は現在非推奨で、2027年12月31日を過ぎると既存の保護情報の署名検証・鍵再計算を除き許可されません。RSAやP-384以上の楕円曲線などは2028年12月31日を過ぎると非推奨、2032年12月31日を過ぎると原則許可されない予定です。</p></li>',
+  '        <li><a href="https://www.cisa.gov/topics/risk-management/quantum" target="_blank" rel="noopener noreferrer">CISA: Post-Quantum Cryptography Initiative</a><p>PQC移行に向けたCISAの取り組みと、組織向けのガイダンス・リソースをまとめています。</p></li>',
   "      </ul>",
   "    </section>",
   '    <section class="sources" aria-labelledby="reference-title">',
