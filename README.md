@@ -58,7 +58,6 @@ TLS 1.2 / TLS 1.3 に対応しますが、鍵交換グループは P-256 (secp25
 
 - [NSA: USG Follow-Up Joint Statement on Post-Quantum Cryptography](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/)（2026年12月30日） — ODNI、ONCD、NSA、CISA、NISTの共同声明です。DSA、非推奨のDiffie-Hellmanグループ、楕円曲線ペアリング暗号、P-384/P-521以外の素数体楕円曲線（P-256、Ed25519など）を、優先的にPQCへ移行すべき対象として挙げています。P-256やEd25519は「直ちに緩和」の対象ではなく、NSAのCSAとNIST/CISAの指針に従って速やかに移行するよう求めています。
 - [NIST CSRC: Cryptographic Algorithm Transition Timelines](https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition)（2026年12月30日） — P-256やEd25519を含む384bit未満の楕円曲線は現在非推奨で、2027年12月31日を過ぎると既存の保護情報の署名検証・鍵再計算を除き許可されません。RSAやP-384以上の楕円曲線などの量子脆弱な公開鍵アルゴリズムは2028年12月31日を過ぎると非推奨、2032年12月31日を過ぎると原則許可されない予定です。
-- [CISA: USG Follow-Up Joint Statement on Post Quantum Cryptography](https://www.cisa.gov/news-events/news/usg-follow-joint-statement-post-quantum-cryptography)（2026年12月30日） — CISAも同じ共同声明を掲載しています。P-256やEd25519などのアルゴリズムを、優先的にPQCへ移行すべき対象として挙げています。
 
 ## ブラウザ各社の案内
 
