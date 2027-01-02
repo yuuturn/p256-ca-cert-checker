@@ -61,12 +61,16 @@ export function createApp(connector: TlsConnector) {
       "Cache-Control": "public, max-age=86400",
     }),
   );
-  app.get("/ogp.png", (c) =>
-    c.body(OGP_IMAGE_BYTES, 200, {
-      "Content-Type": "image/png",
-      "Cache-Control": "public, max-age=86400",
-    }),
-  );
+  // X caches card images by URL for days without a public purge tool. Bump the path
+  // referenced in meta tags on artwork changes, and keep serving older paths too.
+  for (const path of ["/ogp-v2.png", "/ogp.png"] as const) {
+    app.get(path, (c) =>
+      c.body(OGP_IMAGE_BYTES, 200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=86400",
+      }),
+    );
+  }
   app.get("/app.js", (c) =>
     c.body(CLIENT_JS, 200, {
       "Content-Type": "text/javascript; charset=utf-8",

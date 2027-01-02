@@ -351,7 +351,8 @@ describe("Hono API", () => {
     });
     const page = await app.request("/");
     const health = await app.request("/api/health");
-    const ogpImage = await app.request("/ogp.png");
+    const ogpImage = await app.request("/ogp-v2.png");
+    const legacyOgpImage = await app.request("/ogp.png");
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toContain("script-src 'self'");
     const pageText = await page.text();
@@ -366,8 +367,15 @@ describe("Hono API", () => {
       '<link rel="canonical" href="https://p256-ca-cert-checker.yfujii.net/">',
     );
     expect(pageText).toContain(
-      '<meta property="og:image" content="https://p256-ca-cert-checker.yfujii.net/ogp.png">',
+      '<meta property="og:image" content="https://p256-ca-cert-checker.yfujii.net/ogp-v2.png">',
     );
+    expect(pageText).toContain(
+      '<meta property="og:image:secure_url" content="https://p256-ca-cert-checker.yfujii.net/ogp-v2.png">',
+    );
+    expect(pageText).toContain(
+      '<meta name="twitter:image" content="https://p256-ca-cert-checker.yfujii.net/ogp-v2.png">',
+    );
+    expect(pageText).not.toContain('content="https://p256-ca-cert-checker.yfujii.net/ogp.png"');
     expect(pageText).toContain('<meta name="twitter:card" content="summary_large_image">');
     expect(pageText).toContain("https://github.com/yuuturn/p256-ca-cert-checker");
     expect(pageText).toContain("https://qiita.com/belgianbeer/items/ba670ef591090475b33b");
@@ -390,6 +398,9 @@ describe("Hono API", () => {
     const ogpImageBytes = new Uint8Array(await ogpImage.arrayBuffer());
     expect([...ogpImageBytes.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
     expect([...ogpImageBytes.subarray(16, 24)]).toEqual([0, 0, 4, 176, 0, 0, 2, 118]);
+    expect(legacyOgpImage.status).toBe(200);
+    expect(legacyOgpImage.headers.get("content-type")).toContain("image/png");
+    expect(new Uint8Array(await legacyOgpImage.arrayBuffer())).toEqual(ogpImageBytes);
     const healthPayload = (await health.json()) as { ok: boolean };
     expect(healthPayload.ok).toBe(true);
   });

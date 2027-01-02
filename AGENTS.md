@@ -92,5 +92,5 @@ pnpm run deploy:dry-run
 - UIの囲い（カード、入力欄、ボタン、バッジ、出典カード等）は角丸にしない（`border-radius` は0）。
 - 入力ホスト名・ポートの検証を socket 接続前に行う。公開FQDNとポート1〜65535の制約を外さない。
 - `src/shared/root-ca-store.json` を更新した場合は、スナップショット日付とルート数をREADMEに反映し、テストを実行する。
-- OGP画像（`src/worker/ogp-image.png`）は `node scripts/generate-ogp.mjs` で再生成する。Slackの正方形切り抜きで文字が欠けないよう中央の安全領域（x=346〜854）を守り、入力例のドメイン名などを画像に直接入れない。
+- OGP画像（`src/worker/ogp-image.png`）は `node scripts/generate-ogp.mjs` で再生成する。Slackの正方形切り抜きで文字が欠けないよう中央の安全領域（x=346〜854）を守り、入力例のドメイン名などを画像に直接入れない。デザインを差し替えた場合はXのURLキャッシュ対策として配信パスも新しくし（例: `/ogp-v2.png` → `/ogp-v3.png`）、`src/worker/app.ts`・`src/worker/page.ts`・テストを更新する。旧パスでも同じ最新画像を返し続ける。
 - README.md はプロジェクトと実装の説明、AGENTS.md は開発・テスト・デプロイ・Git運用など開発者向け情報を置く。挙動を変えたらREADMEも更新する。
