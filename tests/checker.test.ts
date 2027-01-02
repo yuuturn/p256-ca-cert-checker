@@ -397,7 +397,9 @@ describe("Hono API", () => {
     expect(pageText).toContain(
       "https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition",
     );
-    expect(pageText).toContain("https://www.cisa.gov/topics/risk-management/quantum");
+    expect(pageText).toContain(
+      "https://www.cisa.gov/news-events/news/usg-follow-joint-statement-post-quantum-cryptography",
+    );
     expect(pageText).toContain("2027年3月15日");
     expect(pageText).toContain("2027年1月15日");
     expect(pageText).toContain("WebView2");
